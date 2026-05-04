@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Decisioni">
+<meta name="theme-color" content="#2C3E50">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Il Diario delle Decisioni Difficili</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --ink:     #1C2330;
+  --paper:   #F7F4EF;
+  --accent:  #2C3E50;
+  --gold:    #B8963E;
+  --muted:   #7A8494;
+  --border:  #D8D2C8;
+  --soft:    #EFEBE4;
+  --fh: 'Cormorant Garamond', Georgia, serif;
+  --fb: 'Lora', Georgia, serif;
+  --r: 8px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--fb);
+  background: var(--paper);
+  color: var(--ink);
+  padding-top: 56px;
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* TOPBAR */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: 56px; background: var(--accent); color: white;
+  padding: 0 20px; display: flex; align-items: center; justify-content: space-between;
+  z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+}
+.topbar-title { font-family: var(--fh); font-size: .88rem; font-weight: 600; }
+.topbar-btn {
+  background: rgba(255,255,255,.15); border: none; color: white;
+  padding: 7px 13px; border-radius: 4px; font-size: .76rem; cursor: pointer;
+}
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(58px + env(safe-area-inset-bottom));
+  background: var(--accent);
+  display: flex; justify-content: space-around;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 1000;
+  box-shadow: 0 -2px 10px rgba(0,0,0,.12);
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: none; border: none; color: rgba(255,255,255,.45);
+  font-family: var(--fb); font-size: .63rem; cursor: pointer;
+  gap: 3px; padding: 4px 0;
+}
+.nav-item svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-item.active { color: white; }
+
+/* VIEWS */
+.view { display: none; max-width: 720px; margin: 0 auto; padding: 22px 18px 16px; }
+.view.active { display: block; animation: fadeIn .25s ease; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+/* TYPOGRAPHY */
+.line-gold { width: 100%; height: 1px; background: linear-gradient(to right, var(--gold), transparent); margin: 18px 0 22px; }
+h1 { font-family: var(--fh); font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 600; color: var(--accent); line-height: 1.2; }
+h2 { font-family: var(--fh); font-size: clamp(1.5rem, 4.5vw, 2rem); font-weight: 600; color: var(--accent); line-height: 1.2; }
+.sub { font-family: var(--fb); font-size: 1.05rem; font-style: italic; color: #4a5568; margin-top: 4px; margin-bottom: 18px; }
+.intro-box { background: var(--soft); padding: 16px 20px; border-radius: var(--r); margin-bottom: 22px; font-size: .97rem; line-height: 1.75; color: var(--ink); }
+.quote-box { border-left: 2px solid var(--gold); padding: 10px 18px; margin-bottom: 18px; font-family: var(--fh); font-style: italic; color: #555f6e; font-size: 1.1rem; line-height: 1.6; }
+.step-tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .2em; color: var(--gold); margin-bottom: 5px; }
+
+/* QUESTIONS */
+.q-block { margin-bottom: 20px; }
+.q-label { font-family: var(--fh); font-size: 1.1rem; font-weight: 600; color: var(--ink); margin-bottom: 6px; line-height: 1.45; }
+textarea {
+  width: 100%; min-height: 105px; padding: 12px 14px;
+  border: 1.5px solid var(--border); border-radius: var(--r);
+  font-family: var(--fb); font-size: .97rem; color: var(--ink);
+  background: white; resize: vertical; line-height: 1.7;
+}
+textarea:focus { outline: none; border-color: var(--gold); }
+textarea::placeholder { color: #C0BAB2; }
+textarea.tall { min-height: 135px; }
+
+/* CHAPTER TABS */
+.chap-tabs { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 14px; scrollbar-width: none; }
+.chap-tabs::-webkit-scrollbar { display: none; }
+.chap-tab {
+  flex-shrink: 0; background: white; border: 2px solid var(--border);
+  border-radius: 22px; padding: 8px 16px;
+  font-family: var(--fb); font-size: .9rem; color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+.chap-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+.chap-page { display: none; }
+.chap-page.active { display: block; animation: fadeIn .2s ease; }
+
+/* SAVE BAR */
+.save-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-top: 10px; margin-top: 6px; border-top: 1px solid var(--border);
+  gap: 10px; flex-wrap: wrap;
+}
+.save-info { font-size: .82rem; color: var(--muted); }
+.save-btns { display: flex; gap: 8px; }
+.btn { padding: 8px 16px; border-radius: var(--r); font-family: var(--fh); font-size: .9rem; cursor: pointer; border: none; }
+.btn-p { background: var(--accent); color: white; }
+.btn-o { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+.btn-d { background: transparent; color: #8B3A3A; border: 1.5px solid #8B3A3A; }
+
+/* ARROWS */
+.arrows { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; margin-top: 12px; border-top: 1px solid var(--border); }
+.arrow-btn { background: none; border: 1.5px solid var(--border); color: var(--accent); padding: 9px 16px; border-radius: var(--r); font-family: var(--fh); font-size: .95rem; cursor: pointer; }
+.arrow-btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.arrow-btn:disabled { opacity: .25; cursor: default; }
+.step-counter { font-size: .82rem; color: var(--muted); }
+
+/* TABLES */
+.tbl-head { font-family: var(--fh); font-size: 1.1rem; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+.tbl-desc { font-size: .9rem; color: var(--muted); font-style: italic; margin-bottom: 10px; }
+.tbl-wrap { overflow-x: auto; margin-bottom: 28px; }
+table { width: 100%; border-collapse: collapse; }
+table th { background: var(--accent); color: white; padding: 10px 12px; text-align: left; font-family: var(--fh); font-size: .88rem; }
+table th:first-child { background: var(--soft); color: var(--accent); width: 30%; }
+table td { padding: 0; border: 1px solid var(--border); vertical-align: top; }
+table td:first-child { background: var(--soft); padding: 10px 12px; font-family: var(--fh); font-size: .92rem; font-weight: 600; color: var(--accent); vertical-align: middle; }
+table td textarea { border: none; border-radius: 0; min-height: 64px; padding: 8px 11px; font-size: .9rem; background: white; }
+table tr:nth-child(even) td { background: #FDFBF8; }
+table tr:nth-child(even) td:first-child { background: #E8E4DC; }
+
+/* PANORAMICA */
+.pan-section { font-family: var(--fh); font-size: 1.1rem; font-weight: 600; color: var(--accent); margin: 28px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.pan-q { font-family: var(--fh); font-size: .98rem; font-weight: 500; color: var(--accent); margin-bottom: 4px; }
+.pan-a { font-size: .95rem; color: var(--ink); line-height: 1.7; padding: 10px 14px; background: var(--soft); border-radius: var(--r); white-space: pre-wrap; margin-bottom: 16px; }
+.pan-a.empty { color: var(--muted); font-style: italic; }
+.pan-trow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.pan-tc { background: var(--soft); border-radius: var(--r); padding: 9px 12px; }
+.pan-tc-head { font-family: var(--fh); font-size: .8rem; font-weight: 600; color: var(--accent); margin-bottom: 3px; }
+.pan-tc-val { font-size: .9rem; color: var(--ink); white-space: pre-wrap; }
+.pan-tc-val.empty { color: var(--muted); font-style: italic; }
+.pan-rl { font-family: var(--fh); font-size: .88rem; color: var(--muted); margin-bottom: 4px; }
+.pan-empty { text-align: center; padding: 40px 20px; font-family: var(--fh); font-style: italic; color: var(--muted); font-size: 1rem; }
+.pan-refl { background: var(--accent); border-radius: var(--r); padding: 20px 22px; margin-top: 28px; color: white; }
+.pan-refl h3 { font-family: var(--fh); font-size: 1.25rem; margin-bottom: 6px; }
+.pan-refl p { font-size: .92rem; opacity: .85; line-height: 1.6; margin-bottom: 16px; }
+.pan-refl .q-label { color: rgba(255,255,255,.85); }
+.pan-refl textarea { background: rgba(255,255,255,.12); color: white; border-color: rgba(255,255,255,.25); }
+.pan-refl textarea::placeholder { color: rgba(255,255,255,.4); }
+.pan-btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+
+/* TOAST */
+#toast {
+  position: fixed; bottom: calc(68px + env(safe-area-inset-bottom) + 8px);
+  left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: white;
+  padding: 10px 22px; border-radius: 30px;
+  font-size: .82rem; display: none; z-index: 2000;
+  white-space: nowrap;
+}
+
+/* MISC */
+.brand { text-align: center; font-size: .68rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-top: 40px; padding-bottom: 10px; }
+.info-block { background: var(--soft); border-radius: var(--r); padding: 16px 20px; display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+.info-icon { font-size: 1.3rem; flex-shrink: 0; }
+.info-block h3 { font-family: var(--fh); font-size: 1rem; font-weight: 600; color: var(--accent); margin-bottom: 3px; }
+.info-block p { font-size: .95rem; color: var(--ink); line-height: 1.6; }
+.guida-step { display: flex; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.guida-step:last-child { border-bottom: none; }
+.step-num { flex-shrink: 0; width: 32px; height: 32px; background: var(--accent); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--fh); font-size: .9rem; font-weight: 600; }
+.step-body h4 { font-family: var(--fh); font-size: 1.05rem; font-weight: 600; color: var(--accent); margin-bottom: 3px; }
+.step-body p { font-size: .95rem; color: var(--ink); line-height: 1.6; }
+.guida-note { background: var(--soft); border-left: 3px solid var(--gold); border-radius: 0 var(--r) var(--r) 0; padding: 14px 18px; margin-top: 22px; font-size: .95rem; color: var(--ink); line-height: 1.7; }
+.cta-row { text-align: center; margin-top: 28px; }
+.btn-cta { background: var(--accent); color: white; border: none; padding: 12px 30px; border-radius: var(--r); font-family: var(--fh); font-size: 1rem; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 480px) { .view { padding: 18px 14px 14px; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-title">Il Diario delle Decisioni Difficili</div>
+  <button class="topbar-btn" onclick="exportPDF()">Esporta PDF</button>
+</header>
+
+<!-- ═══ INFO ═══ -->
+<div class="view active" id="view-info">
+  <h1>Il Diario delle<br>Decisioni Difficili</h1>
+  <p class="sub">Un percorso guidato per scegliere con chiarezza</p>
+  <div class="line-gold"></div>
+  <p style="font-size:1.05rem;font-style:italic;color:#2d3748;line-height:1.9;margin-bottom:28px">
+    Non esiste una decisione difficile che si risolva pensandoci di piu'.<br>
+    Si risolve scrivendola -- fino a toccare quello che gia' sai,<br>
+    ma non hai ancora il coraggio di ammettere.
+  </p>
+  <div class="info-block"><div class="info-icon">✏️</div><div><h3>Un diario operativo, non un test</h3><p>Non ti dira' cosa scegliere. Ti guidera' attraverso le domande che di solito eviti.</p></div></div>
+  <div class="info-block"><div class="info-icon">🔒</div><div><h3>Tutto rimane sul tuo dispositivo</h3><p>Nessun account, nessun server. Tutto quello che scrivi viene salvato solo sul tuo dispositivo.</p></div></div>
+  <div class="info-block"><div class="info-icon">🔄</div><div><h3>Torna quando vuoi</h3><p>I tuoi dati rimangono salvati tra una sessione e l'altra. Riapri e continua da dove hai lasciato.</p></div></div>
+  <div class="info-block"><div class="info-icon">📄</div><div><h3>Esporta il tuo percorso</h3><p>Genera un PDF completo con tutto quello che hai scritto, da tenere o condividere.</p></div></div>
+  <div class="brand">A Studio B. Project &nbsp;·&nbsp; libridascrivere.com</div>
+</div>
+
+<!-- ═══ GUIDA ═══ -->
+<div class="view" id="view-guida">
+  <h2>Come si usa</h2>
+  <p class="sub">Il percorso in cinque passi</p>
+  <div class="line-gold"></div>
+  <div class="guida-step"><div class="step-num">1</div><div class="step-body"><h4>Descrivi il tuo problema</h4><p>Il primo passo del Percorso ti chiede di mettere per iscritto cosa stai affrontando. Scrivere la decisione e' gia' meta' del lavoro.</p></div></div>
+  <div class="guida-step"><div class="step-num">2</div><div class="step-body"><h4>Esplora il Percorso capitolo per capitolo</h4><p>Ogni capitolo e' una lente diversa: valori, paure, corpo, altri, tempo. Puoi tornare quando vuoi.</p></div></div>
+  <div class="guida-step"><div class="step-num">3</div><div class="step-body"><h4>Compila le Tavole di confronto</h4><p>Metti a confronto le due opzioni su pro/contro e conseguenze nel tempo.</p></div></div>
+  <div class="guida-step"><div class="step-num">4</div><div class="step-body"><h4>Leggi il tuo Riepilogo</h4><p>Il Riepilogo raccoglie tutto quello che hai scritto in un unico spazio. La risposta emerge spesso da sola.</p></div></div>
+  <div class="guida-step"><div class="step-num">5</div><div class="step-body"><h4>Scrivi le riflessioni finali</h4><p>Dopo aver scelto, torna qui per annotare cosa e' successo. Poi esporta il PDF.</p></div></div>
+  <div class="guida-note"><strong>Un consiglio:</strong> non cercare la risposta "giusta". Cerca la risposta tua. Se una domanda ti mette a disagio, non saltarla.</div>
+  <div class="cta-row"><button class="btn-cta" onclick="switchView('percorso')">Inizia il percorso &#8594;</button></div>
+</div>
+
+<!-- ═══ PERCORSO ═══ -->
+<div class="view" id="view-percorso">
+
+  <div class="chap-tabs" id="chap-tabs">
+    <button class="chap-tab active" onclick="showChap(0,this)">Il problema</button>
+    <button class="chap-tab" onclick="showChap(1,this)">1. Chi sei</button>
+    <button class="chap-tab" onclick="showChap(2,this)">2. Valori</button>
+    <button class="chap-tab" onclick="showChap(3,this)">3. Paura</button>
+    <button class="chap-tab" onclick="showChap(4,this)">4. Rimpianto</button>
+    <button class="chap-tab" onclick="showChap(5,this)">5. Gli altri</button>
+    <button class="chap-tab" onclick="showChap(6,this)">6. Il corpo</button>
+    <button class="chap-tab" onclick="showChap(7,this)">7. Scenari</button>
+    <button class="chap-tab" onclick="showChap(8,this)">8. Il tempo</button>
+    <button class="chap-tab" onclick="showChap(9,this)">9. Sai gia'</button>
+    <button class="chap-tab" onclick="showChap(10,this)">10. La scelta</button>
+  </div>
+
+  <!-- CAP 0 -->
+  <div class="chap-page active">
+    <h2>Il tuo problema o la tua scelta</h2>
+    <p class="sub">Da qui inizia tutto. Mettila per iscritto.</p>
+    <div class="line-gold"></div>
+    <div class="intro-box">Prima di esplorare qualsiasi lente, e' necessario nominare con chiarezza cosa stai affrontando. Scrivi senza filtrare, senza abbellire.</div>
+    <div class="q-block"><div class="q-label">Descrivi la situazione. Cosa sta succedendo, da quando, e perche' e' diventata difficile?</div><textarea id="dd_p0q1" oninput="autoSave()" class="tall" placeholder="Scrivi qui..."></textarea></div>
+    <div class="q-block"><div class="q-label">Qual e' esattamente la decisione da prendere? Scrivila in una frase sola.</div><textarea id="dd_p0q2" oninput="autoSave()" placeholder="La mia decisione e'..."></textarea></div>
+    <div class="q-block"><div class="q-label">Cosa ti blocca? Perche' non hai ancora scelto?</div><textarea id="dd_p0q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info" id="si-0"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" disabled>&#8592;</button><span class="step-counter">1 / 11</span><button class="arrow-btn" onclick="showChap(1)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 1 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 1</div>
+    <h2>Chi sei quando devi scegliere</h2>
+    <p class="sub">Le tue abitudini davanti ai bivi</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Non e' la decisione che rivela chi sei. E' il modo in cui la rimandi.&raquo;</div>
+    <div class="intro-box">Alcune persone scelgono in fretta e ci pensano dopo. Altre aspettano fino a quando la situazione sceglie per loro. Capire il tuo stile e' il primo passo per non esserne prigioniero.</div>
+    <div class="q-block"><div class="q-label">Ripensa a una decisione difficile del passato. Come l'hai affrontata -- impulsivita', paralisi, fuga?</div><textarea id="dd_c1q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">C'e' uno schema nel modo in cui rimandi le decisioni difficili?</div><textarea id="dd_c1q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Senza la paura di sbagliare, come cambierebbe il tuo modo di scegliere?</div><textarea id="dd_c1q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(0)">&#8592; Indietro</button><span class="step-counter">2 / 11</span><button class="arrow-btn" onclick="showChap(2)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 2 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 2</div>
+    <h2>I valori</h2>
+    <p class="sub">Quello che conta davvero, non quello che dovresti dire</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Le decisioni sbagliate non nascono dall'ignoranza. Nascono dal dimenticare chi si e'.&raquo;</div>
+    <div class="intro-box">Non si decide mai solo tra opzioni. Si decide tra identita' -- tra versioni di te che potrebbero esistere.</div>
+    <div class="q-block"><div class="q-label">Elenca le cinque cose piu' importanti nella tua vita adesso. Non le piu' nobili -- le piu' reali.</div><textarea id="dd_c2q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">La decisione e' coerente con almeno tre di quelle cinque cose?</div><textarea id="dd_c2q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">C'e' un valore che stai tradendo in entrambe le opzioni? Cosa ti dice questo?</div><textarea id="dd_c2q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(1)">&#8592; Indietro</button><span class="step-counter">3 / 11</span><button class="arrow-btn" onclick="showChap(3)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 3 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 3</div>
+    <h2>La paura</h2>
+    <p class="sub">Quello che ti trattiene, detto chiaramente</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Non e' il rischio che ci blocca. E' il nome che non vogliamo dargli.&raquo;</div>
+    <div class="intro-box">La paura non e' un ostacolo alla decisione -- e' una parte della decisione. Il problema e' quando la lasciamo decidere al posto nostro, nell'ombra.</div>
+    <div class="q-block"><div class="q-label">Scrivi tutte le paure legate a questa decisione, anche le piu' irrazionali.</div><textarea id="dd_c3q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Qual e' la paura piu' difficile da ammettere anche a te stesso/a?</div><textarea id="dd_c3q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Se quelle paure non esistessero, cosa sceglieresti?</div><textarea id="dd_c3q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(2)">&#8592; Indietro</button><span class="step-counter">4 / 11</span><button class="arrow-btn" onclick="showChap(4)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 4 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 4</div>
+    <h2>Il rimpianto</h2>
+    <p class="sub">Immagina di non scegliere</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Il rimpianto per quello che non abbiamo fatto e' sempre piu' pesante.&raquo;</div>
+    <div class="intro-box">Non "cosa potrebbe andare storto" -- ma "cosa mi manchera' se non scelgo".</div>
+    <div class="q-block"><div class="q-label">Immagina di essere tra dieci anni senza aver preso questa decisione. Cosa pensi di quel momento?</div><textarea id="dd_c4q1" oninput="autoSave()" class="tall"></textarea></div>
+    <div class="q-block"><div class="q-label">Quale versione della tua vita stai abbandonando se rimani fermo/a?</div><textarea id="dd_c4q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">C'e' una perdita che stai ancora fingendo di non vedere?</div><textarea id="dd_c4q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(3)">&#8592; Indietro</button><span class="step-counter">5 / 11</span><button class="arrow-btn" onclick="showChap(5)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 5 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 5</div>
+    <h2>Gli altri</h2>
+    <p class="sub">Le aspettative che porti sulle spalle senza saperlo</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Molte delle nostre scelte non sono nostre. Appartengono alle voci che abbiamo imparato ad ascoltare.&raquo;</div>
+    <div class="intro-box">Ogni decisione difficile porta con se' un pubblico invisibile -- persone la cui opinione sentiamo ancora.</div>
+    <div class="q-block"><div class="q-label">Chi sono le persone di cui senti il peso in questa decisione?</div><textarea id="dd_c5q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Cosa sceglierebbero loro per te -- e perche' una parte di te ci tiene?</div><textarea id="dd_c5q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Se nessuno sapesse mai cosa hai scelto, cambierebbe qualcosa?</div><textarea id="dd_c5q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(4)">&#8592; Indietro</button><span class="step-counter">6 / 11</span><button class="arrow-btn" onclick="showChap(6)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 6 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 6</div>
+    <h2>Il corpo</h2>
+    <p class="sub">Quello che senti, non quello che pensi</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;La mente elabora. Il corpo sa gia'.&raquo;</div>
+    <div class="intro-box">Prima ancora di ragionare, il corpo reagisce. Va sempre ascoltato -- porta informazioni che la testa censura.</div>
+    <div class="q-block"><div class="q-label">Quando pensi all'opzione A, dove la senti nel corpo? Qual e' la sensazione dominante?</div><textarea id="dd_c6q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">E con l'opzione B?</div><textarea id="dd_c6q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">C'e' una delle due che ti restringe fisicamente -- e una che ti apre?</div><textarea id="dd_c6q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(5)">&#8592; Indietro</button><span class="step-counter">7 / 11</span><button class="arrow-btn" onclick="showChap(7)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 7 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 7</div>
+    <h2>Gli scenari</h2>
+    <p class="sub">Vivere le opzioni dall'interno</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Non si puo' scegliere una vita dall'esterno. Devi entrarci, anche solo con l'immaginazione.&raquo;</div>
+    <div class="intro-box">Non si valutano le opzioni elencando pro e contro. Si valutano abitandole.</div>
+    <div class="q-block"><div class="q-label">Descrivi una giornata ordinaria se scegli l'opzione A. Cosa fai, chi vedi, come ti svegli.</div><textarea id="dd_c7q1" oninput="autoSave()" class="tall"></textarea></div>
+    <div class="q-block"><div class="q-label">Fai lo stesso con l'opzione B.</div><textarea id="dd_c7q2" oninput="autoSave()" class="tall"></textarea></div>
+    <div class="q-block"><div class="q-label">Quale delle due vite vorresti raccontare a qualcuno che ami?</div><textarea id="dd_c7q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(6)">&#8592; Indietro</button><span class="step-counter">8 / 11</span><button class="arrow-btn" onclick="showChap(8)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 8 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 8</div>
+    <h2>Il tempo</h2>
+    <p class="sub">La prospettiva che cambia tutto</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;La persona che sarai tra vent'anni sta gia' guardando questa pagina.&raquo;</div>
+    <div class="intro-box">La distanza temporale sposta il peso da cio' che e' urgente a cio' che e' importante.</div>
+    <div class="q-block"><div class="q-label">Scrivi una lettera dal te di tra vent'anni a chi sei oggi riguardo a questa decisione.</div><textarea id="dd_c8q1" oninput="autoSave()" class="tall" placeholder="Caro/a me..."></textarea></div>
+    <div class="q-block"><div class="q-label">Cosa il te futuro vorrebbe che smettessi di aspettare?</div><textarea id="dd_c8q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Cosa vorresti poter dire, guardando indietro, su come hai affrontato questo momento?</div><textarea id="dd_c8q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(7)">&#8592; Indietro</button><span class="step-counter">9 / 11</span><button class="arrow-btn" onclick="showChap(9)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 9 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 9</div>
+    <h2>Quello che sai gia'</h2>
+    <p class="sub">La risposta che c'era dall'inizio</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Non stai cercando la risposta. Stai cercando il coraggio di ascoltarla.&raquo;</div>
+    <div class="intro-box">C'e' quasi sempre una consapevolezza presente fin dall'inizio -- solo seppellita sotto il rumore.</div>
+    <div class="q-block"><div class="q-label">Rileggendo tutto quello che hai scritto, cosa emerge come filo comune?</div><textarea id="dd_c9q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Se dovessi scegliere adesso -- non domani, adesso -- cosa sceglieresti?</div><textarea id="dd_c9q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Di cosa hai bisogno per permetterti di farlo?</div><textarea id="dd_c9q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(8)">&#8592; Indietro</button><span class="step-counter">10 / 11</span><button class="arrow-btn" onclick="showChap(10)">Avanti &#8594;</button></div>
+  </div>
+
+  <!-- CAP 10 -->
+  <div class="chap-page">
+    <div class="step-tag">Capitolo 10</div>
+    <h2>La scelta</h2>
+    <p class="sub">Mettere tutto insieme</p>
+    <div class="line-gold"></div>
+    <div class="quote-box">&laquo;Scegliere non significa avere certezze. Significa fidarsi di cio' che sai gia'.&raquo;</div>
+    <div class="intro-box">Hai esplorato ogni lente. Ora e' il momento di dichiarare.</div>
+    <div class="q-block"><div class="q-label">In questo momento, qual e' la cosa piu' vera che puoi dire su questa decisione?</div><textarea id="dd_c10q1" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">C'e' qualcosa che vuoi smettere di aspettare?</div><textarea id="dd_c10q2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Scrivi una frase che vorresti leggere tra un anno, guardando indietro a questo momento.</div><textarea id="dd_c10q3" oninput="autoSave()"></textarea></div>
+    <div class="save-bar"><span class="save-info"></span><div class="save-btns"><button class="btn btn-o" onclick="saveAll()">Salva</button></div></div>
+    <div class="arrows"><button class="arrow-btn" onclick="showChap(9)">&#8592; Indietro</button><span class="step-counter">11 / 11</span><button class="arrow-btn primary" onclick="switchView('tavole')">Vai alle Tavole &#8594;</button></div>
+  </div>
+
+</div><!-- /view-percorso -->
+
+<!-- ═══ TAVOLE ═══ -->
+<div class="view" id="view-tavole">
+  <h2>Le Tavole di Confronto</h2>
+  <p class="sub">Opzione A contro opzione B</p>
+  <div class="line-gold"></div>
+
+  <div class="tbl-head">Pro e contro</div>
+  <p class="tbl-desc">Compila senza filtrare. L'ultima riga e' quella piu' importante.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th></th><th>Opzione A</th><th>Opzione B</th></tr></thead>
+      <tbody>
+        <tr><td>Pro</td><td><textarea id="dd_t1_proA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t1_proB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Contro</td><td><textarea id="dd_t1_conA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t1_conB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Cosa guadagno</td><td><textarea id="dd_t1_gainA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t1_gainB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Cosa perdo</td><td><textarea id="dd_t1_lossA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t1_lossB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Come mi sento pensandoci</td><td><textarea id="dd_t1_feelA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t1_feelB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tbl-head">Le strade</div>
+  <p class="tbl-desc">Dove porta ogni scelta nel tempo.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th></th><th>Se scelgo A</th><th>Se scelgo B</th></tr></thead>
+      <tbody>
+        <tr><td>Tra 1 mese</td><td><textarea id="dd_t2_1mA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_1mB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Tra 1 anno</td><td><textarea id="dd_t2_1yA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_1yB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Tra 5 anni</td><td><textarea id="dd_t2_5yA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_5yB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Sulle relazioni</td><td><textarea id="dd_t2_relA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_relB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Sul lavoro</td><td><textarea id="dd_t2_workA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_workB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>Su chi sono</td><td><textarea id="dd_t2_selfA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_selfB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>La cosa peggiore</td><td><textarea id="dd_t2_worstA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_worstB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+        <tr><td>La cosa migliore</td><td><textarea id="dd_t2_bestA" oninput="autoSave()" placeholder="..."></textarea></td><td><textarea id="dd_t2_bestB" oninput="autoSave()" placeholder="..."></textarea></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button class="btn btn-o" onclick="saveAll()">Salva</button>
+    <button class="btn btn-p" onclick="switchView('panoramica')">Vai al Riepilogo &#8594;</button>
+  </div>
+</div>
+
+<!-- ═══ PANORAMICA ═══ -->
+<div class="view" id="view-panoramica">
+  <h2>La tua panoramica</h2>
+  <p class="sub">Il percorso che ti ha portato fino qui</p>
+  <div class="line-gold"></div>
+  <div id="pan-content"></div>
+
+  <div class="pan-refl">
+    <h3>Riflessioni finali</h3>
+    <p>Dopo aver scelto, torna qui per annotare quello che e' successo.</p>
+    <div class="q-block"><div class="q-label">Ho scelto. Questo e' quello che e' successo:</div><textarea id="dd_r1" oninput="autoSave()" class="tall"></textarea></div>
+    <div class="q-block"><div class="q-label">Quello che non mi aspettavo:</div><textarea id="dd_r2" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Cosa mi ha insegnato questa decisione su di me:</div><textarea id="dd_r3" oninput="autoSave()"></textarea></div>
+    <div class="q-block"><div class="q-label">Spazio libero:</div><textarea id="dd_r4" oninput="autoSave()" class="tall"></textarea></div>
+  </div>
+
+  <div class="pan-btn-row">
+    <button class="btn btn-o" onclick="saveAll()">Salva</button>
+    <button class="btn btn-p" onclick="exportPDF()">Esporta PDF</button>
+    <button class="btn btn-d" onclick="confirmReset()">Reset</button>
+  </div>
+  <div class="brand">A Studio B. Project &nbsp;·&nbsp; libridascrivere.com</div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" id="bnav-info" onclick="switchView('info')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="8" stroke-width="3"/><line x1="12" y1="12" x2="12" y2="16"/></svg>
+    <span>Info</span>
+  </button>
+  <button class="nav-item" id="bnav-guida" onclick="switchView('guida')">
+    <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+    <span>Guida</span>
+  </button>
+  <button class="nav-item" id="bnav-percorso" onclick="switchView('percorso')">
+    <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    <span>Percorso</span>
+  </button>
+  <button class="nav-item" id="bnav-tavole" onclick="switchView('tavole')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/><line x1="15" y1="9" x2="15" y2="21"/></svg>
+    <span>Tavole</span>
+  </button>
+  <button class="nav-item" id="bnav-panoramica" onclick="switchView('panoramica')">
+    <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>Riepilogo</span>
+  </button>
+</nav>
+
+<div id="toast">Salvato</div>
+
+<script>
+var PFX = 'dd_';
+var ALL_FIELDS = [
+  'dd_p0q1','dd_p0q2','dd_p0q3',
+  'dd_c1q1','dd_c1q2','dd_c1q3',
+  'dd_c2q1','dd_c2q2','dd_c2q3',
+  'dd_c3q1','dd_c3q2','dd_c3q3',
+  'dd_c4q1','dd_c4q2','dd_c4q3',
+  'dd_c5q1','dd_c5q2','dd_c5q3',
+  'dd_c6q1','dd_c6q2','dd_c6q3',
+  'dd_c7q1','dd_c7q2','dd_c7q3',
+  'dd_c8q1','dd_c8q2','dd_c8q3',
+  'dd_c9q1','dd_c9q2','dd_c9q3',
+  'dd_c10q1','dd_c10q2','dd_c10q3',
+  'dd_t1_proA','dd_t1_proB','dd_t1_conA','dd_t1_conB',
+  'dd_t1_gainA','dd_t1_gainB','dd_t1_lossA','dd_t1_lossB','dd_t1_feelA','dd_t1_feelB',
+  'dd_t2_1mA','dd_t2_1mB','dd_t2_1yA','dd_t2_1yB',
+  'dd_t2_5yA','dd_t2_5yB','dd_t2_relA','dd_t2_relB',
+  'dd_t2_workA','dd_t2_workB','dd_t2_selfA','dd_t2_selfB',
+  'dd_t2_worstA','dd_t2_worstB','dd_t2_bestA','dd_t2_bestB',
+  'dd_r1','dd_r2','dd_r3','dd_r4'
+];
+
+var saveTimeout = null;
+
+// ── NAVIGATION ──────────────────────────────────────────────────────────────
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(function(v) { v.classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('view-' + name).classList.add('active');
+  document.getElementById('bnav-' + name).classList.add('active');
+  window.scrollTo(0, 0);
+  if (name === 'panoramica') buildPanoramica();
+}
+
+function showChap(idx, btnEl) {
+  var pages = document.querySelectorAll('#view-percorso .chap-page');
+  var tabs  = document.querySelectorAll('#chap-tabs .chap-tab');
+  pages.forEach(function(p) { p.classList.remove('active'); });
+  tabs.forEach(function(t)  { t.classList.remove('active'); });
+  if (pages[idx]) pages[idx].classList.add('active');
+  if (tabs[idx])  { tabs[idx].classList.add('active'); tabs[idx].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'}); }
+  window.scrollTo(0, 0);
+}
+
+// ── SAVE / LOAD ──────────────────────────────────────────────────────────────
+function saveAll() {
+  ALL_FIELDS.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) localStorage.setItem(id, el.value);
+  });
+  var now = new Date().toLocaleTimeString('it-IT', {hour:'2-digit',minute:'2-digit'});
+  localStorage.setItem(PFX + 'saved', now);
+  document.querySelectorAll('.save-info').forEach(function(el) {
+    el.textContent = 'Salvato alle ' + now;
+  });
+  showToast('Salvato');
+}
+
+function loadAll() {
+  ALL_FIELDS.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) { var v = localStorage.getItem(id); if (v !== null) el.value = v; }
+  });
+  var last = localStorage.getItem(PFX + 'saved');
+  if (last) document.querySelectorAll('.save-info').forEach(function(el) { el.textContent = 'Ultimo salvataggio: ' + last; });
+}
+
+function autoSave() {
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveAll, 1800);
+}
+
+function confirmReset() {
+  if (confirm('Cancellare tutto il contenuto? L\'operazione non puo\' essere annullata.')) {
+    ALL_FIELDS.forEach(function(id) {
+      localStorage.removeItem(id);
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    localStorage.removeItem(PFX + 'saved');
+    showToast('Contenuto cancellato');
+  }
+}
+
+// ── PANORAMICA ───────────────────────────────────────────────────────────────
+function g(id) { return (localStorage.getItem(id) || '').trim(); }
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function panEntry(q, val) {
+  return '<div class="pan-q">' + q + '</div><div class="pan-a' + (!val ? ' empty' : '') + '">' + (val ? esc(val) : 'Non compilato') + '</div>';
+}
+function panRow(label, idA, idB) {
+  var a = g(idA), b = g(idB);
+  return '<div class="pan-rl">' + label + '</div><div class="pan-trow"><div class="pan-tc"><div class="pan-tc-head">Opzione A</div><div class="pan-tc-val' + (!a?' empty':'') + '">' + (a?esc(a):'Non compilato') + '</div></div><div class="pan-tc"><div class="pan-tc-head">Opzione B</div><div class="pan-tc-val' + (!b?' empty':'') + '">' + (b?esc(b):'Non compilato') + '</div></div></div>';
+}
+
+function buildPanoramica() {
+  var filled = ALL_FIELDS.filter(function(id) { return g(id).length > 0; }).length;
+  if (filled === 0) {
+    document.getElementById('pan-content').innerHTML = '<div class="pan-empty">Non hai ancora scritto nulla nel percorso.<br>Torna alle sezioni Percorso e Tavole per iniziare.</div>';
+    return;
+  }
+  var h = '';
+  if (g('dd_p0q1')||g('dd_p0q2')||g('dd_p0q3')) {
+    h += '<div class="pan-section">Il problema / la scelta</div>';
+    h += panEntry('La situazione', g('dd_p0q1'));
+    h += panEntry('La decisione in una frase', g('dd_p0q2'));
+    h += panEntry('Cosa ti blocca', g('dd_p0q3'));
+  }
+  var caps = [
+    {t:'Cap.1 -- Chi sei quando devi scegliere',qs:['Come hai affrontato decisioni difficili in passato?','Il tuo schema nel rimandare','Senza paura di sbagliare?'],ids:['dd_c1q1','dd_c1q2','dd_c1q3']},
+    {t:'Cap.2 -- I valori',qs:['Le cinque cose piu\' importanti','Coerenza con i valori','Un valore tradito'],ids:['dd_c2q1','dd_c2q2','dd_c2q3']},
+    {t:'Cap.3 -- La paura',qs:['Tutte le paure','La paura piu\' difficile','Senza paure cosa sceglieresti'],ids:['dd_c3q1','dd_c3q2','dd_c3q3']},
+    {t:'Cap.4 -- Il rimpianto',qs:['Tra 10 anni senza aver scelto','La vita che stai abbandonando','La perdita nascosta'],ids:['dd_c4q1','dd_c4q2','dd_c4q3']},
+    {t:'Cap.5 -- Gli altri',qs:['Chi senti il peso','Cosa sceglierebbero','Se nessuno sapesse'],ids:['dd_c5q1','dd_c5q2','dd_c5q3']},
+    {t:'Cap.6 -- Il corpo',qs:['Opzione A nel corpo','Opzione B nel corpo','Quale restringe, quale apre'],ids:['dd_c6q1','dd_c6q2','dd_c6q3']},
+    {t:'Cap.7 -- Gli scenari',qs:['Giornata con A','Giornata con B','Quale vorresti raccontare'],ids:['dd_c7q1','dd_c7q2','dd_c7q3']},
+    {t:'Cap.8 -- Il tempo',qs:['Lettera dal futuro','Cosa smettere di aspettare','Guardando indietro'],ids:['dd_c8q1','dd_c8q2','dd_c8q3']},
+    {t:'Cap.9 -- Quello che sai gia\'',qs:['Il filo comune','Se dovessi scegliere adesso','Di cosa hai bisogno'],ids:['dd_c9q1','dd_c9q2','dd_c9q3']},
+    {t:'Cap.10 -- La scelta',qs:['La cosa piu\' vera','Cosa smettere di aspettare','La frase tra un anno'],ids:['dd_c10q1','dd_c10q2','dd_c10q3']}
+  ];
+  caps.forEach(function(c) {
+    var has = c.ids.some(function(id) { return g(id).length > 0; });
+    if (!has) return;
+    h += '<div class="pan-section">' + c.t + '</div>';
+    c.qs.forEach(function(q,i) { h += panEntry(q, g(c.ids[i])); });
+  });
+  var tIds = ['dd_t1_proA','dd_t1_proB','dd_t1_conA','dd_t2_1mA'];
+  if (tIds.some(function(id){return g(id).length>0;})) {
+    h += '<div class="pan-section">Tavole di confronto -- Pro e contro</div>';
+    [['Pro','dd_t1_proA','dd_t1_proB'],['Contro','dd_t1_conA','dd_t1_conB'],['Guadagno','dd_t1_gainA','dd_t1_gainB'],['Perdo','dd_t1_lossA','dd_t1_lossB'],['Mi sento','dd_t1_feelA','dd_t1_feelB']].forEach(function(r){h+=panRow(r[0],r[1],r[2]);});
+    h += '<div class="pan-section">Le strade</div>';
+    [['1 mese','dd_t2_1mA','dd_t2_1mB'],['1 anno','dd_t2_1yA','dd_t2_1yB'],['5 anni','dd_t2_5yA','dd_t2_5yB'],['Relazioni','dd_t2_relA','dd_t2_relB'],['Lavoro','dd_t2_workA','dd_t2_workB'],['Chi sono','dd_t2_selfA','dd_t2_selfB'],['Peggio','dd_t2_worstA','dd_t2_worstB'],['Meglio','dd_t2_bestA','dd_t2_bestB']].forEach(function(r){h+=panRow(r[0],r[1],r[2]);});
+  }
+  document.getElementById('pan-content').innerHTML = h;
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(function() { t.style.display = 'none'; }, 2000);
+}
+
+// ── PDF ──────────────────────────────────────────────────────────────────────
+function exportPDF() {
+  if (typeof window.jspdf === 'undefined') { showToast('PDF non disponibile'); return; }
+  showToast('Generazione PDF...');
+  setTimeout(function() {
+    try {
+      var doc = new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+      var W=210, ML=22, TW=166, y=24;
+      function chk(n) { if(y+n>270){doc.addPage();y=24;} }
+      function ln(txt,sz,st,col,lh,al) {
+        doc.setFontSize(sz||11); doc.setFont('helvetica',st||'normal');
+        doc.setTextColor.apply(doc,col||[28,35,48]);
+        doc.splitTextToSize(String(txt),TW).forEach(function(l){chk(lh||7);doc.text(l,(al==='center'?W/2:ML),y,{align:al||'left'});y+=(lh||7);});
+      }
+      function rule(){doc.setDrawColor(184,150,62);doc.setLineWidth(0.3);doc.line(ML,y,W-ML,y);y+=6;}
+      function gv(id){return(localStorage.getItem(id)||'').trim()||'--';}
+      y=46; ln('IL DIARIO DELLE DECISIONI DIFFICILI',18,'bold',[44,62,80],10,'center');
+      y+=4; ln('Un percorso guidato per scegliere con chiarezza',11,'italic',[122,132,148],7,'center');
+      y+=8; rule(); y+=4; ln('A Studio B. Project -- libridascrivere.com',9,'normal',[122,132,148],6,'center');
+      doc.addPage(); y=24;
+      ln('Il problema / la scelta',13,'bold',[44,62,80],9); rule();
+      [['La situazione','dd_p0q1'],['La decisione','dd_p0q2'],['Cosa blocca','dd_p0q3']].forEach(function(r){chk(16);ln(r[0],10,'bold',[44,62,80],6);ln(gv(r[1]),10,'normal',[28,35,48],6);y+=2;});
+      y+=6;
+      var caps=[{t:'Cap.1 Chi sei',qs:['Decisioni passate','Schema','Senza paura'],ids:['dd_c1q1','dd_c1q2','dd_c1q3']},{t:'Cap.2 Valori',qs:['Le 5 cose','Coerenza','Valore tradito'],ids:['dd_c2q1','dd_c2q2','dd_c2q3']},{t:'Cap.3 Paura',qs:['Tutte le paure','Paura nascosta','Senza paure'],ids:['dd_c3q1','dd_c3q2','dd_c3q3']},{t:'Cap.4 Rimpianto',qs:['Tra 10 anni','Vita abbandonata','Perdita'],ids:['dd_c4q1','dd_c4q2','dd_c4q3']},{t:'Cap.5 Gli altri',qs:['Persone','Cosa sceglierebbero','Se nessuno sapesse'],ids:['dd_c5q1','dd_c5q2','dd_c5q3']},{t:'Cap.6 Corpo',qs:['Opzione A','Opzione B','Restringe/apre'],ids:['dd_c6q1','dd_c6q2','dd_c6q3']},{t:'Cap.7 Scenari',qs:['Giornata A','Giornata B','Quale racconteresti'],ids:['dd_c7q1','dd_c7q2','dd_c7q3']},{t:'Cap.8 Tempo',qs:['Lettera futuro','Smettere di aspettare','Guardando indietro'],ids:['dd_c8q1','dd_c8q2','dd_c8q3']},{t:'Cap.9 Sai gia\'',qs:['Filo comune','Scelta adesso','Di cosa hai bisogno'],ids:['dd_c9q1','dd_c9q2','dd_c9q3']},{t:'Cap.10 La scelta',qs:['Cosa vera','Smettere di aspettare','Frase tra un anno'],ids:['dd_c10q1','dd_c10q2','dd_c10q3']}];
+      caps.forEach(function(c){chk(20);ln(c.t,12,'bold',[44,62,80],8);rule();c.qs.forEach(function(q,i){chk(16);ln(q,10,'bold',[44,62,80],6);ln(gv(c.ids[i]),10,'normal',[28,35,48],6);y+=2;});y+=6;});
+      chk(20); ln('Tavola Pro e Contro',12,'bold',[44,62,80],8); rule();
+      [['Pro','dd_t1_proA','dd_t1_proB'],['Contro','dd_t1_conA','dd_t1_conB'],['Guadagno','dd_t1_gainA','dd_t1_gainB'],['Perdo','dd_t1_lossA','dd_t1_lossB'],['Mi sento','dd_t1_feelA','dd_t1_feelB']].forEach(function(r){chk(16);ln(r[0],9,'bold',[44,62,80],5);ln('A: '+gv(r[1]),9,'normal',[28,35,48],5);ln('B: '+gv(r[2]),9,'normal',[28,35,48],5);y+=2;});
+      y+=4; chk(20); ln('Le Strade',12,'bold',[44,62,80],8); rule();
+      [['1 mese','dd_t2_1mA','dd_t2_1mB'],['1 anno','dd_t2_1yA','dd_t2_1yB'],['5 anni','dd_t2_5yA','dd_t2_5yB'],['Relazioni','dd_t2_relA','dd_t2_relB'],['Lavoro','dd_t2_workA','dd_t2_workB'],['Chi sono','dd_t2_selfA','dd_t2_selfB'],['Peggio','dd_t2_worstA','dd_t2_worstB'],['Meglio','dd_t2_bestA','dd_t2_bestB']].forEach(function(r){chk(16);ln(r[0],9,'bold',[44,62,80],5);ln('A: '+gv(r[1]),9,'normal',[28,35,48],5);ln('B: '+gv(r[2]),9,'normal',[28,35,48],5);y+=2;});
+      y+=4; chk(20); ln('Riflessioni finali',13,'bold',[44,62,80],9); rule();
+      [['Ho scelto:','dd_r1'],['Non mi aspettavo:','dd_r2'],['Ho imparato:','dd_r3'],['Spazio libero:','dd_r4']].forEach(function(r){chk(14);ln(r[0],10,'bold',[44,62,80],6);ln(gv(r[1]),10,'normal',[28,35,48],6);y+=2;});
+      doc.save('Diario_Decisioni_Difficili.pdf');
+      showToast('PDF salvato');
+    } catch(e) { showToast('Errore PDF'); console.error(e); }
+  }, 100);
+}
+
+// ── INIT ────────────────────────────────────────────────────────────────────
+window.onload = function() { loadAll(); };
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', {scope: './'})
+    .then(function(r){ console.log('SW registered', r.scope); })
+    .catch(function(e){ console.log('SW error', e); });
+}
+
+
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js', {scope: './'})
+      .then(function(r){ console.log('SW ok'); })
+      .catch(function(e){ console.log('SW error', e); });
+  });
+}
+</script>
+
+</body>
+</html>

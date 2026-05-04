@@ -1,0 +1,18 @@
+{
+  "name": "Il Diario delle Decisioni Difficili",
+  "short_name": "Decisioni",
+  "description": "Un percorso guidato in 10 capitoli per scegliere con chiarezza",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F4EF",
+  "theme_color": "#2C3E50",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
