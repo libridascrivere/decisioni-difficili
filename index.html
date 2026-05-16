@@ -174,6 +174,25 @@ table tr:nth-child(even) td:first-child { background: #E8E4DC; }
 }
 
 /* MISC */
+/* AMAZON BUTTON */
+.amz-row {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 8px; margin: 28px 0 10px;
+}
+.amz-btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  background: var(--gold); color: #fff;
+  text-decoration: none; font-family: var(--fb); font-size: .92rem; font-weight: 500;
+  padding: 13px 26px; border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(184,150,62,.35);
+  transition: background .2s, transform .15s;
+}
+.amz-btn:active { transform: scale(.97); }
+.amz-btn svg { flex-shrink: 0; }
+.amz-note {
+  font-size: .75rem; color: var(--muted); font-style: italic; margin: 0;
+}
+
 .brand { text-align: center; font-size: .68rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-top: 40px; padding-bottom: 10px; }
 .info-block { background: var(--soft); border-radius: var(--r); padding: 16px 20px; display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
 .info-icon { font-size: 1.3rem; flex-shrink: 0; }
@@ -212,6 +231,13 @@ table tr:nth-child(even) td:first-child { background: #E8E4DC; }
   <div class="info-block"><div class="info-icon">🔒</div><div><h3>Tutto rimane sul tuo dispositivo</h3><p>Nessun account, nessun server. Tutto quello che scrivi viene salvato solo sul tuo dispositivo.</p></div></div>
   <div class="info-block"><div class="info-icon">🔄</div><div><h3>Torna quando vuoi</h3><p>I tuoi dati rimangono salvati tra una sessione e l'altra. Riapri e continua da dove hai lasciato.</p></div></div>
   <div class="info-block"><div class="info-icon">📄</div><div><h3>Esporta il tuo percorso</h3><p>Genera un PDF completo con tutto quello che hai scritto, da tenere o condividere.</p></div></div>
+  <div class="amz-row">
+    <a class="amz-btn" href="https://amzn.eu/d/02qqfDIB" target="_blank" rel="noopener">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+      Acquista la versione cartacea
+    </a>
+    <p class="amz-note">Disponibile su Amazon</p>
+  </div>
   <div class="brand">A Studio B. Project &nbsp;·&nbsp; libridascrivere.com</div>
 </div>
 
